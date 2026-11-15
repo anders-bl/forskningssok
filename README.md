@@ -1071,8 +1071,12 @@ Dette unngår å gjøre `/health`, `/health/live` eller vanlige appstier offentl
 Før produksjonsutrulling må Anders kontrollere Dokploys sammenslåtte labels og TLS-
 inngang i staging. Aksept: HTTPS `/health/ready` gir 200 og nøyaktig statuskvittering;
 `/health` og en vanlig appsti går fortsatt gjennom ForwardAuth; ugyldig TLS eller
-konfliktende router stopper utrulling. Tidligere Domains/UI-forsøk tok tjenesten ned,
-så en vellykket repoendring alene er ikke deploybevis.
+konfliktende router stopper utrulling. Kuma-monitor `forskningssok-ekstern` (ID 25)
+har nå `accepted_statuscodes=["401"]`, og siste heartbeat var `401 - Unauthorized`
+merket Up. Etter at routeren gir 200, må Anders endre monitorens aksepterte koder til
+`200-299`; ellers fortsetter monitoren å være grønn dersom ForwardAuth kommer tilbake.
+Tidligere Domains/UI-forsøk tok tjenesten ned, så en vellykket repoendring alene er
+ikke deploybevis.
 
 Helse-stiene er allerede bygget for å tåle det: de lekker null tall (se under).
 
