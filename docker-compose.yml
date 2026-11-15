@@ -47,6 +47,14 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.middlewares.forskningssok-forwardauth.forwardauth.address=http://lauvasdata-portal-xaxnqv-backend-1:8000/api/auth/forward"
+      # Kuma kan ikke bære portalens sesjonscookie. Bare den tallfrie ready-kvitteringen
+      # får en egen TLS-ruter uten ForwardAuth; appens øvrige stier beholder SSO.
+      - "traefik.http.routers.forskningssok-health-ready.rule=Host(`forskningssok.lauvasdata.no`) && Path(`/health/ready`)"
+      - "traefik.http.routers.forskningssok-health-ready.entrypoints=websecure"
+      - "traefik.http.routers.forskningssok-health-ready.priority=1000"
+      - "traefik.http.routers.forskningssok-health-ready.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.forskningssok-health-ready.service=forskningssok-health-ready"
+      - "traefik.http.services.forskningssok-health-ready.loadbalancer.server.port=8000"
     environment:
       # Volum-sti — se paths.py for hvorfor ALLE fire cache-moduler må dele denne
       # (ellers "halvveis persistert" cache som mister deler av dataen ved redeploy).
