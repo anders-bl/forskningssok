@@ -6,6 +6,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
+RUN test ! -e /app/data/cjk-full-regime-2026-09-27.jsonl
 
 EXPOSE 8000
 
