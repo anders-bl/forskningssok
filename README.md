@@ -1032,7 +1032,7 @@ OpenAlex, CORE, Crossref, EBI-referanser) for å svare på «er kildene nåbare 
 sekund blir det 7 200 kall til fire tredjeparter i døgnet, for å svare på et spørsmål om
 VÅR tjeneste.
 
-**⚠ Monitoren er død siden ForwardAuth-byttet — målt 2026-09-05.**
+**Monitoren er fortsatt blokkert av ForwardAuth — bekreftet på nytt 2026-11-15.**
 
 Alle stier, helse-stiene inkludert, svarer 401:
 
@@ -1046,8 +1046,11 @@ Signaturen sier hvilken dør som stengte: JSON fra `uvicorn`, ingen
 `WWW-Authenticate: Basic`. Det er **ForwardAuth** (portal-SSO), ikke Basic Auth. Kuma-
 monitoren ble satt opp 09-04 med Basic Auth-legitimasjon — den legitimasjonen ble
 irrelevant samme dag, da Middlewares-referansen ble byttet til
-`forskningssok-forwardauth@docker`. Monitoren har med all sannsynlighet meldt rødt
-sammenhengende siden, på en tjeneste som er frisk.
+`forskningssok-forwardauth@docker`. En fersk offentlig GET 2026-11-15 svarte fortsatt
+401. Read-only `docker inspect` viste at Dokploys health-router finnes bare på `web`
+(HTTP), mens HTTPS-routeren for samme host bruker
+`forskningssok-forwardauth@docker,forskningssok-tilgang@file`. Derfor hjelper ikke den
+eksisterende HTTP-ruteren Kuma-monitoren på HTTPS.
 
 Det er blindsone 3 under («rotert passord = falsk rød»), utløst av noe teksten ikke
 forutså: ikke en rotasjon, men et bytte av selve auth-MEKANISMEN.
@@ -1058,13 +1061,22 @@ portal-SESJONSCOOKIE, som en oppetidsmonitor ikke kan holde. Dette er husets kje
 `ForwardAuth dreper maskinveien`-mønster, nå i en tredje form: først MCP, så
 smoketesten, nå Kuma.
 
-Konkret forslag (ikke utført — Dokploy-panelet er Anders' hånd, og forsøk 1 tok
-tjenesten ned i sept.): en egen Traefik-router i `docker-compose.yml`s labels, ikke i
-Domains-fanen — `PathPrefix(\`/health\`)`, eksplisitt høyere `priority` enn
-hovedruteren, tom `middlewares`. Det er en TREDJE vei, ikke en gjentakelse: begge de
-forkastede forsøkene gikk gjennom UI-et, der prioriteten ikke kunne settes eksplisitt
-— og prioritet er nettopp det forsøk 2 («egen Domains-rad, tomt Middlewares-felt»)
-manglet da det «ikke traff».
+Kandidat for kontrollert utrulling: en egen Traefik-router i `docker-compose.yml`s
+labels, ikke i Domains-fanen. Den matcher bare `Host(forskningssok.lauvasdata.no)` og
+`Path(/health/ready)`, bruker `websecure` + `letsencrypt`, setter eksplisitt priority
+1000 og ruter til appens port 8000 uten middleware. Den smale stien svarer kun
+`{"status": "pass"}`. Kandidatlabelene er forberedt i samme fil; de er ikke utrullet.
+Dette unngår å gjøre `/health`, `/health/live` eller vanlige appstier offentlige.
+
+Før produksjonsutrulling må Anders kontrollere Dokploys sammenslåtte labels og TLS-
+inngang i staging. Aksept: HTTPS `/health/ready` gir 200 og nøyaktig statuskvittering;
+`/health` og en vanlig appsti går fortsatt gjennom ForwardAuth; ugyldig TLS eller
+konfliktende router stopper utrulling. Kuma-monitor `forskningssok-ekstern` (ID 25)
+har nå `accepted_statuscodes=["401"]`, og siste heartbeat var `401 - Unauthorized`
+merket Up. Etter at routeren gir 200, må Anders endre monitorens aksepterte koder til
+`200-299`; ellers fortsetter monitoren å være grønn dersom ForwardAuth kommer tilbake.
+Tidligere Domains/UI-forsøk tok tjenesten ned, så en vellykket repoendring alene er
+ikke deploybevis.
 
 Helse-stiene er allerede bygget for å tåle det: de lekker null tall (se under).
 
